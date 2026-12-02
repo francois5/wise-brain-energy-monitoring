@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseBelpexCsv } from '../src/prices/parseBelpexCsv.ts';
+import { parseBelpexCsv } from '../../src/prices/parseBelpexCsv.ts';
 
 const HEADER = 'Date;Heure;Prix (EUR/MWh)';
 const csv = (...lines: string[]) => [HEADER, ...lines].join('\n') + '\n';
@@ -88,7 +88,7 @@ describe('parseBelpexCsv : pièges du fichier', () => {
 });
 
 describe('parseBelpexCsv : le vrai fichier du case', () => {
-  const file = path.join(import.meta.dirname, '../../donnees/belpex_day_ahead_BE.csv');
+  const file = path.join(import.meta.dirname, '../../../donnees/belpex_day_ahead_BE.csv');
   const { prices, report } = parseBelpexCsv(readFileSync(file, 'utf8'));
 
   it('196 lignes lues, 195 prix gardés, 1 doublon, 1 trou, 8 heures répétées levées', () => {

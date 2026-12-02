@@ -1,4 +1,5 @@
-// Tests d'intégration de l'API, contre la vraie base PostgreSQL.
+// TESTS D'INTÉGRATION DE L'API : routes, validation des paramètres, isolation des organisations.
+// Ils interrogent l'API (app.inject) contre la vraie base PostgreSQL.
 // Prérequis : base migrée, prix importés, synchro faite après l'arrivée des données tardives
 // (voir README). Lancement : npm run test:integration
 import { afterAll, describe, expect, it } from 'vitest';

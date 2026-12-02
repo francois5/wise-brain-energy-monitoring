@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidates, offsetMinutes, sequenceToUtc, toLocalIso } from '../src/domain/time.ts';
+import { candidates, offsetMinutes, sequenceToUtc, toLocalIso } from '../../src/domain/time.ts';
 
 // Écrit un instant (ms) en texte UTC lisible, pour des attentes faciles à relire.
 const utc = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString().slice(0, 16) + 'Z');

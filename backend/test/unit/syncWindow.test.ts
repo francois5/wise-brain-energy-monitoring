@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseWindow, nextRevision, REVISION_DELAYS_MS } from '../src/ems/syncWindow.ts';
+import { chooseWindow, nextRevision, REVISION_DELAYS_MS } from '../../src/ems/syncWindow.ts';
 
 const t = (iso: string) => Date.parse(iso);
 const MIN = 60_000;

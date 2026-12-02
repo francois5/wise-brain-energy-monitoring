@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmsClient, QuotaExhaustedError } from '../src/ems/emsClient.ts';
+import { createEmsClient, QuotaExhaustedError } from '../../src/ems/emsClient.ts';
 
 const meter = {
   id: 'ems-0417',
