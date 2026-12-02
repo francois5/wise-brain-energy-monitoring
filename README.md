@@ -74,42 +74,81 @@ faux EMS ──(synchro, toutes les 30 s)──▶ PostgreSQL ◀──(import)�
 | `faux_ems/` | l'API de consommation fournie par le case, **copiée sans modification** |
 | `donnees/` | le fichier de prix Belpex fourni par le case, tel que la bourse l'exporte |
 
+## Décisions
+
+- **Des instants, pas des heures murales.** Tout est stocké en UTC (`timestamptz`). Le fuseau de l'horloge du boîtier ne sert qu'à l'ingestion ; celui du site, qu'au découpage en jours et en heures, et à l'affichage.
+- **Un seul endroit calcule : `series.sql`.** Soutirage et injection sont séparés et valorisés quart d'heure par quart d'heure, puis additionnés par seau et pour le total, en une requête. Le front affiche, il n'additionne rien.
+- **Inconnu ≠ zéro.** Un quart d'heure sans mesure reste `NULL`, jamais 0. La complétude (mesurés, estimés, en erreur, sans donnée, sans prix) accompagne chaque chiffre jusqu'à l'écran.
+- **Une mesure n'est jamais dégradée** en estimation, même quand l'EMS redémarre et resert ses valeurs provisoires. L'ordre de l'enum PostgreSQL `error < estimated < measured` fait la priorité.
+- **Prix manquant (sam. 24/10 17:15) : non valorisé, et signalé.** Les kWh de ce quart d'heure sont comptés, pas ses euros. Pas d'interpolation : un prix inventé serait un chiffre faux.
+- **Un journal des anomalies d'ingestion** (`data_anomaly`) garde la trace de ce qui n'en laisse pas dans les données : doublon ignoré, heure répétée levée, refus `429`… Le journal explique, la donnée fait foi : l'écran calcule la complétude depuis les données.
+- **Refuser plutôt qu'importer un chiffre faux** : un fichier de prix douteux est refusé en entier ; une réponse inattendue de l'EMS arrête la synchro.
+- **Stack** (celle de Wise Brain) : TypeScript partout, exécuté directement par Node 22 (sans compilation) ; Fastify et zod ; `pg` et du SQL explicite, sans ORM, car le cœur du case est une requête ; Vue 3 et Pinia ; ECharts.
+
+## Hypothèses
+
+- **Les euros ne couvrent que la composante énergie** : prix du marché + 9 €/MWh au soutirage, − 6 €/MWh à l'injection. Hors frais de réseau, taxes et TVA.
+- **Un seul compteur général actif par site.**
+- **Prix moyen du marché** : moyenne simple des prix au quart d'heure de la période, non pondérée par la consommation.
+- **Les estimations sont comptées** (c'est la meilleure valeur disponible) et signalées dans la complétude.
+- **Le fichier de prix est en ordre chronologique.** C'est la seule façon de distinguer les deux 02:00 du 25/10, car il ne donne pas le décalage horaire. Impact quasi négligeable (8 quarts d'heure par an, et les kWh restent justes), mais je préfère le dire. Pour lever l'hypothèse : un export avec décalage, ou en UTC.
+
+## Anomalies des sources et leur traitement
+
+| Source | Anomalie | Traitement |
+|---|---|---|
+| EMS | `ts` à l'heure de l'horloge du boîtier (Londres, UTC), sans décalage | converti en instant à l'ingestion |
+| EMS | heure répétée du 25/10 (à Londres, 01:00–01:45 deux fois) | règle de l'ordre (`domain/time.ts`) |
+| EMS | chaque page recommence par le dernier point de la précédente | point retiré **avant** la conversion horaire |
+| EMS | quota de 60 appels, `429` sans délai indiqué | synchro incrémentale, réserve, pas de nouvel essai |
+| EMS | dernières heures publiées ~2 min après le démarrage, estimations provisoires | détection par `last_ts`, révisions, « Données provisoires » à l'écran |
+| EMS | mesures en erreur (`power_w: null`), une heure sans mesure (dim. 10:00) | `NULL`, jamais 0 ; zone « pas de données » |
+| CSV | virgule décimale, heure répétée du 25/10 | lecture stricte, règle de l'ordre |
+| CSV | doublon exact (25/10 10:30) | gardé une fois, signalé |
+| CSV | prix manquant (24/10 17:15), 9 prix négatifs | non valorisé et signalé ; négatifs affichés tels quels |
+
+## Calculs
+
+- **kWh** = puissance moyenne (W) × 15 min = `power_w / 4000`
+- **Coût du soutirage (€)** = kWh soutirés × (prix + 9) / 1000 · **Valeur de l'injection (€)** = kWh injectés × (prix − 6) / 1000, quart d'heure par quart d'heure
+- Arrondi à l'affichage seulement, avec `Intl` (jamais `toFixed`, qui arrondit mal −33,955).
+
+## API
+
+| Route | Renvoie |
+|---|---|
+| `GET /api/health` | 200 si l'API et la base répondent |
+| `GET /api/organisations` | les organisations |
+| `GET /api/organisations/:orgId/sites` | leurs sites, et les jours couverts par des mesures |
+| `GET /api/organisations/:orgId/sites/:siteId/series?from=2026-10-24&to=2026-10-25&granularity=heure` | la série : `points` par heure ou par jour du site, `totals`, complétude, état des données |
+
+Paramètres invalides : `400` avec le détail. Site d'une autre organisation : `404`, comme un site inexistant.
+
 ## Synchronisation et quota de l'EMS
 
-L'EMS n'accorde que **60 appels de mesures par démarrage**, tous compteurs confondus. Une synchro complète des deux jours en coûte 10.
+L'EMS n'accorde que **60 appels de mesures par démarrage**, tous compteurs confondus ; une synchro complète en coûte 10.
 
-### Ce qui est fait
+- **Regarder gratuitement, ne charger que ce qui a changé.** Toutes les 30 s, `/v1/meters` (gratuit) dit si de nouvelles données sont arrivées. Un marque-page par compteur, qui ne recule jamais, évite de recharger ce qui est en base. En régime établi : 0 appel.
+- **Les points estimés ou en erreur** sont révisés 3 fois au plus (+10 min, +30 min, +2 h), puis laissés tels quels, signalés.
+- **Garde-fous** : pages de 48 points (le maximum) ; réserve de 10 appels jamais entamée ; sur `429`, arrêt sans nouvel essai ; redémarrer la synchro ne coûte rien (état en base).
+- **Mesuré** : 16 appels pour un démarrage complet (vue provisoire, puis données tardives), 6 par révision.
+- La décision « quoi recharger » tient dans une fonction pure : `backend/src/ems/syncWindow.ts`.
+- **Pourquoi 30 s** : c'est calé sur la démo, où l'EMS publie ses dernières heures ~2 min après son démarrage. En production, les mesures arrivent au quart d'heure : on regarderait toutes les 5 min (`SYNC_INTERVAL_SECONDS`).
 
-- **Ne demander que ce qui a pu changer.**
-  - `/v1/meters`, gratuit, est lu toutes les 30 s : il dit si de nouvelles données sont arrivées (`last_ts`) et combien de quota il reste.
-  - Un marque-page par compteur (`sync_state.synced_until`), qui **ne recule jamais**, évite de recharger ce qui est déjà en base.
-- **Les points non définitifs** (estimés, en erreur) sont révisés au plus 3 fois (à +10 min, +30 min, +2 h), puis abandonnés : ils restent affichés comme estimés ou en erreur.
-- **En régime établi : 0 appel.**
-- **Pages de 48 points**, le maximum autorisé.
-- **Une réserve de 10 appels n'est jamais entamée.** Sur un `429`, la synchro s'arrête sans réessayer, puis reprend quand `/v1/meters` montre que le quota est revenu (redémarrage de l'EMS).
-- **Démarrage à chaud** : l'état est en base, donc redémarrer la synchro ne coûte aucun appel.
-- **Mesuré** : 16 appels pour le scénario complet (vue provisoire au démarrage, puis données tardives), 6 par révision.
-- La décision « quoi recharger » tient dans une seule fonction pure : `backend/src/ems/syncWindow.ts`.
-- **Pourquoi regarder toutes les 30 s** : c'est seulement l'appel gratuit à `/v1/meters`, pour savoir s'il y a du nouveau. Ce rythme est calé sur la démo : le faux EMS publie ses dernières heures environ 2 min après son démarrage, et l'écran doit passer aux chiffres définitifs sans attendre. En production, les mesures arrivent au quart d'heure : on regarderait toutes les 5 min, ou juste après chaque quart d'heure publié (réglage `SYNC_INTERVAL_SECONDS`, sans toucher au code).
+## Limites connues
 
-### À l'échelle (avec plus de temps)
-
-- **Séparer nouvelles données et révisions.** Aujourd'hui, de nouvelles données relancent un rechargement depuis le plus ancien point non définitif des 3 derniers jours. Avec des données toutes les 15 min et des estimations définitives, ce serait trop coûteux. Il faudrait recharger les nouvelles données depuis le marque-page seulement, et réviser point par point, avec un compteur de tentatives par point.
-- **Répartir le quota entre beaucoup de compteurs** : un ordonnanceur (priorité aux compteurs qui ont de nouvelles données), et un historique chargé par morceaux pour un nouveau compteur.
-- **Demander au fabricant** un flux des modifications (« ce qui a changé depuis T ») ou des webhooks, qui supprimeraient les révisions par sondage.
-- **Surveiller** `sync_state.quota_remaining` et les anomalies `quota_reserve` / `rate_limited`, avec une alerte.
-
-## Décisions et hypothèses
-
-### Hypothèses
-
-- **Le fichier de prix est en ordre chronologique.** C'est le cas de l'export fourni : l'import vérifie que la grille est complète et croissante. C'est la seule façon de distinguer les deux 02:00 du 25/10 (heure d'été puis heure d'hiver), car le fichier ne donne pas le décalage horaire.
-  - Impact quantitatif quasi négligeable : seules les 2 heures de la nuit du passage à l'heure d'hiver sont concernées, soit 2 heures par an. Si l'ordre était faux, les prix de ces 8 quarts d'heure seraient intervertis entre les deux heures ; les kWh, eux, resteraient justes.
-  - Je le note quand même, pour être explicite sur ce que le code suppose.
-  - Pour supprimer cette hypothèse : obtenir un export avec décalage (`2026-10-25T02:00:00+02:00`) ou en UTC.
+- **Pas d'authentification** : l'API ne sait pas qui l'appelle. L'isolation se limite à vérifier qu'un site appartient à l'organisation de l'URL.
+- **La synchro relance les révisions à chaque nouvelle donnée** : très bien pour la démo, trop coûteux avec des mesures toutes les 15 min (voir ci-dessous).
+- **Les types de l'API sont dupliqués** entre le backend et le frontend.
+- **Le JavaScript de la page pèse 229 ko compressé**, surtout à cause d'ECharts.
+- **Les tests d'intégration supposent une base remplie et synchronisée**, plutôt qu'un jeu de données figé.
 
 ## Ce que je ferais avec plus de temps
 
-- **Séries temporelles à grande échelle** (des milliers de compteurs, sur des années). La requête de série n'utilise que des fonctions intégrées à PostgreSQL : `generate_series` pour la grille des quarts d'heure, `date_trunc` avec fuseau pour le jour du site. Pour ce volume, elle répond en quelques millisecondes. À l'échelle :
-  - TimescaleDB : tables découpées par période, agrégats horaires et journaliers précalculés, compression ;
-  - ou, sans extension : partitionnement par mois et table d'agrégats horaires tenue à jour par la synchro.
+- **Sécurité** : authentification, droits des utilisateurs par organisation, Row-Level Security dans PostgreSQL.
+- **Synchro à l'échelle** : séparer nouvelles données (depuis le marque-page) et révisions (point par point) ; répartir le quota entre les compteurs ; demander au fabricant des webhooks ou un flux « ce qui a changé depuis T ».
+- **Séries temporelles à grande échelle** : TimescaleDB (agrégats horaires précalculés, compression), ou partitionnement par mois et table d'agrégats tenue à jour par la synchro.
+- **Tarifs** : des frais par contrat et par période, au lieu de deux réglages.
+- **Prix** : import automatique chaque jour, avec une alerte en cas de trou.
+- **Produit** : alerte d'injection à prix négatif (écrêter, décaler une charge), solde net, comparaison avec la période précédente, export CSV.
+- **Front** : graphes chargés à part, types partagés avec l'API (OpenAPI), tests de non-régression UI (Playwright).
