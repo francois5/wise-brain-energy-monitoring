@@ -87,6 +87,16 @@ describe('sequenceToUtc (la règle de l’ordre)', () => {
     ]);
   });
 
+  it('une suite qui commence au milieu de l’heure répétée : `after` désigne la bonne occurrence', () => {
+    // Fenêtre de synchro commençant à 01:15Z : le 1er "01:15" de Londres est donc celui d'hiver.
+    const wall = ['2026-10-25T01:15:00', '2026-10-25T01:30:00'];
+    const sansAfter = sequenceToUtc(wall, 'Europe/London');
+    const avecAfter = sequenceToUtc(wall, 'Europe/London', Date.parse('2026-10-25T01:15:00Z') - 1);
+
+    expect(sansAfter.instants.map(utc)).toEqual(['2026-10-25T00:15Z', '2026-10-25T00:30Z']); // faux : heure d'été
+    expect(avecAfter.instants.map(utc)).toEqual(['2026-10-25T01:15Z', '2026-10-25T01:30Z']); // juste : heure d'hiver
+  });
+
   it('un doublon exact est rejeté (null) et signalé, sans casser la suite', () => {
     const { instants, anomalies } = sequenceToUtc(
       ['2026-10-25T10:15:00', '2026-10-25T10:30:00', '2026-10-25T10:30:00', '2026-10-25T10:45:00'],

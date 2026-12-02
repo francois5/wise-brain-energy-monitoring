@@ -10,6 +10,7 @@
     "dev": "node --env-file-if-exists=../.env --watch src/server.ts",
     "migrate": "node --env-file-if-exists=../.env src/cli/migrate.ts",
     "import:prices": "node --env-file-if-exists=../.env src/cli/import-prices.ts ../donnees/belpex_day_ahead_BE.csv",
+    "sync": "node --env-file-if-exists=../.env src/cli/sync-consumption.ts",
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest"

@@ -11,6 +11,7 @@ const schema = z.object({
   DATABASE_URL: z.string().default('postgres://wise:wise@localhost:5432/wise'),
   EMS_BASE_URL: z.string().default('http://localhost:4010'),
   EMS_TOKEN: z.string().default('wise-ems-demo'),
+  SYNC_INTERVAL_SECONDS: z.coerce.number().positive().default(30),
 });
 
 export function loadConfig() {

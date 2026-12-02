@@ -83,12 +83,16 @@ export type TimeAnomaly = {
 // l'instant de la ligne précédente. À la 1re occurrence de 02:15, le candidat d'été suffit ;
 // à la 2e, celui d'été est déjà passé, il reste celui d'hiver.
 //
+// `after` : la première ligne doit tomber strictement après cet instant. Indispensable quand la
+// suite commence AU MILIEU d'une heure répétée (une fenêtre de synchro qui démarre à la 2e
+// occurrence de 01:15 à Londres) : sans lui, la 1re ligne prendrait la 1re occurrence.
+//
 // Résultat : `instants[i]` est l'instant de la ligne i, ou null si la ligne est rejetée ;
 // `anomalies` dit ce qui a été levé ou rejeté, et où.
-export function sequenceToUtc(localIsos: string[], timeZone: string) {
+export function sequenceToUtc(localIsos: string[], timeZone: string, after = -Infinity) {
   const instants: (number | null)[] = []; // TS : un tableau de nombres ou de null
   const anomalies: TimeAnomaly[] = [];
-  let previous = -Infinity;
+  let previous = after;
 
   for (const [index, localIso] of localIsos.entries()) {
     const options = candidates(localIso, timeZone);
