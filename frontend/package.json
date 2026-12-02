@@ -11,8 +11,11 @@
     "test:unit": "vitest run test/unit"
   },
   "dependencies": {
+    "@fontsource/raleway": "^5.3.0",
+    "echarts": "^6.1.0",
     "pinia": "^4.1.0",
-    "vue": "^3.5.46"
+    "vue": "^3.5.46",
+    "vue-echarts": "^8.3.2"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.1",

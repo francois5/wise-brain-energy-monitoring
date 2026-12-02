@@ -80,3 +80,54 @@ const to = computed({
     </div>
   </section>
 </template>
+
+<style scoped>
+.period-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  background: var(--surface);
+  padding: 14px 16px;
+  border-radius: var(--radius);
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+select,
+input {
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 6px 8px;
+  border: 1px solid var(--wise-light-green);
+  border-radius: 6px;
+  color: var(--wise-deep-green);
+  background: #ffffff;
+}
+.granularity {
+  display: flex;
+}
+.granularity button {
+  font: inherit;
+  font-weight: 600;
+  padding: 7px 14px;
+  border: 1px solid var(--wise-deep-green);
+  background: #ffffff;
+  color: var(--wise-deep-green);
+  cursor: pointer;
+}
+.granularity button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.granularity button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.granularity button[aria-pressed='true'] {
+  background: var(--wise-deep-green);
+  color: #ffffff;
+}
+</style>

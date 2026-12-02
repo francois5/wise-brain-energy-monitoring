@@ -1,0 +1,47 @@
+/* Couleurs de Wise et styles de base. Les graphes reprennent les mêmes couleurs (src/theme.ts). */
+:root {
+  --wise-deep-green: #1d4345; /* texte, en-tête, soutirage */
+  --wise-gold: #e9a345; /* accent : onglet actif, injection ; en texte seulement sur fond vert profond */
+  --wise-light-green: #bcc9b9; /* fonds, bordures */
+  --wise-sage: #5f7a5c; /* texte secondaire (vert clair assombri, lisible sur fond clair) */
+  --background: #f5f7f4;
+  --surface: #ffffff;
+  --card: #eef2ed;
+  --grid: #e3e9e2;
+  --warning-background: #fdf4e6;
+  --radius: 10px;
+
+  font-family: 'Raleway', system-ui, sans-serif;
+  color: var(--wise-deep-green);
+  background: var(--background);
+  line-height: 1.4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+/* Un focus toujours visible au clavier. */
+:focus-visible {
+  outline: 3px solid var(--wise-gold);
+  outline-offset: 2px;
+}
+
+.chart {
+  margin: 0;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.chart__canvas {
+  height: 400px;
+}
+.chart figcaption {
+  font-size: 0.8rem;
+  color: var(--wise-sage);
+  margin-top: 4px;
+}
