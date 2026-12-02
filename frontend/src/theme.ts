@@ -1,4 +1,4 @@
-// Les couleurs de Wise, utilisées par les graphes (le CSS a les mêmes dans styles/tokens.css).
+// Les couleurs de Wise, utilisées par les graphes (le CSS a les mêmes dans styles/base.css).
 export const COLORS = {
   deepGreen: '#1d4345', // texte, en-tête, soutirage, coût
   gold: '#e9a345', // accent, injection, valeur de l'injection
