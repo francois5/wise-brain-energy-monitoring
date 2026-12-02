@@ -12,6 +12,9 @@ const schema = z.object({
   EMS_BASE_URL: z.string().default('http://localhost:4010'),
   EMS_TOKEN: z.string().default('wise-ems-demo'),
   SYNC_INTERVAL_SECONDS: z.coerce.number().positive().default(30),
+  // Frais du case, ajoutés au prix du marché : soutirage = prix + 9 ; injection = prix − 6 (€/MWh).
+  WITHDRAWAL_FEE_EUR_PER_MWH: z.coerce.number().default(9),
+  INJECTION_FEE_EUR_PER_MWH: z.coerce.number().default(6),
 });
 
 export function loadConfig() {

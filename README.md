@@ -51,4 +51,6 @@ L'EMS n'accorde que **60 appels de mesures par démarrage**, tous compteurs conf
 
 ## Ce que je ferais avec plus de temps
 
-_À compléter._
+- **Séries temporelles à grande échelle** (des milliers de compteurs, sur des années). La requête de série n'utilise que des fonctions intégrées à PostgreSQL : `generate_series` pour la grille des quarts d'heure, `date_trunc` avec fuseau pour le jour du site. Pour ce volume, elle répond en quelques millisecondes. À l'échelle :
+  - TimescaleDB : tables découpées par période, agrégats horaires et journaliers précalculés, compression ;
+  - ou, sans extension : partitionnement par mois et table d'agrégats horaires tenue à jour par la synchro.

@@ -119,3 +119,14 @@ export function sequenceToUtc(localIsos: string[], timeZone: string, after = -In
 
   return { instants, anomalies };
 }
+
+// Instant → heure murale du fuseau AVEC son décalage, par exemple "2026-10-25T02:00:00+01:00".
+// L'API renvoie les débuts et fins de période sous cette forme : le front n'a aucun fuseau à
+// deviner, et les deux « 02:00 » du 25/10 restent distincts (+02:00 puis +01:00).
+export function toLocalIso(ms: number, timeZone: string) {
+  const offset = offsetMinutes(ms, timeZone);
+  const sign = offset < 0 ? '-' : '+';
+  const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0');
+  const minutes = String(Math.abs(offset) % 60).padStart(2, '0');
+  return `${wallTime(ms, timeZone)}${sign}${hours}:${minutes}`;
+}

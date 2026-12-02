@@ -11,3 +11,4 @@ coverage/
 # Journaux et fichiers système
 *.log
 .DS_Store
+*~

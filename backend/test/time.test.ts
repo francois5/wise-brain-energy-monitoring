@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidates, offsetMinutes, sequenceToUtc } from '../src/domain/time.ts';
+import { candidates, offsetMinutes, sequenceToUtc, toLocalIso } from '../src/domain/time.ts';
 
 // Écrit un instant (ms) en texte UTC lisible, pour des attentes faciles à relire.
 const utc = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString().slice(0, 16) + 'Z');
@@ -112,5 +112,13 @@ describe('sequenceToUtc (la règle de l’ordre)', () => {
 
     expect(instants.map(utc)).toEqual(['2026-03-29T00:45Z', null]);
     expect(anomalies).toEqual([{ index: 1, localIso: '2026-03-29T02:00:00', kind: 'skipped_hour' }]);
+  });
+});
+
+describe('toLocalIso', () => {
+  it('écrit l’heure du site avec son décalage : les deux 02:00 du 25/10 restent distincts', () => {
+    expect(toLocalIso(Date.parse('2026-10-25T00:00:00Z'), 'Europe/Brussels')).toBe('2026-10-25T02:00:00+02:00');
+    expect(toLocalIso(Date.parse('2026-10-25T01:00:00Z'), 'Europe/Brussels')).toBe('2026-10-25T02:00:00+01:00');
+    expect(toLocalIso(Date.parse('2026-10-25T01:00:00Z'), 'UTC')).toBe('2026-10-25T01:00:00+00:00');
   });
 });
