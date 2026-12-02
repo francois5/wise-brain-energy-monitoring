@@ -12,8 +12,8 @@
     "import:prices": "node --env-file-if-exists=../.env src/cli/import-prices.ts ../donnees/belpex_day_ahead_BE.csv",
     "sync": "node --env-file-if-exists=../.env src/cli/sync-consumption.ts",
     "typecheck": "tsc",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run --exclude 'test/integration/**'",
+    "test:integration": "vitest run test/integration"
   },
   "dependencies": {
     "fastify": "^5.12.8",
