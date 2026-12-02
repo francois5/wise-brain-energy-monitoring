@@ -1,0 +1,22 @@
+{
+  // Node 22 exécute le TypeScript directement en effaçant les types :
+  // tsc ne produit aucun fichier, il sert uniquement à vérifier les types.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+
+    // Ce que Node sait exécuter : imports en .ts, uniquement de la syntaxe « effaçable »
+    // (pas d'enum ni de namespace), et des imports de types marqués `import type`.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test"]
+}

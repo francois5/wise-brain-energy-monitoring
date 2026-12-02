@@ -1,0 +1,31 @@
+name: wise-brain
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: wise
+      POSTGRES_USER: wise
+      POSTGRES_PASSWORD: wise # mot de passe local de démonstration, jamais en production
+    ports:
+      - "${DB_PORT:-5432}:5432" # ouvert pour le développement et les tests en local
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wise -d wise"]
+      interval: 2s
+      retries: 30
+
+  faux-ems:
+    build: ./faux_ems # copie non modifiée : le healthcheck est défini ici, pas dans leur Dockerfile
+    ports:
+      - "${EMS_PORT:-4010}:4010"
+    healthcheck:
+      # 127.0.0.1 et pas localhost : dans l'image Alpine, localhost vise d'abord ::1 (IPv6),
+      # où le serveur n'écoute pas.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4010/health"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  pgdata:
