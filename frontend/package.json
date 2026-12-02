@@ -7,13 +7,16 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc",
-    "test": "vitest run --passWithNoTests"
+    "test": "npm run test:unit",
+    "test:unit": "vitest run test/unit"
   },
   "dependencies": {
+    "pinia": "^4.1.0",
     "vue": "^3.5.46"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.1",
+    "happy-dom": "^21.0.4",
     "typescript": "~6.0.3",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
