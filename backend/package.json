@@ -9,6 +9,7 @@
     "start": "node src/server.ts",
     "dev": "node --env-file-if-exists=../.env --watch src/server.ts",
     "migrate": "node --env-file-if-exists=../.env src/cli/migrate.ts",
+    "import:prices": "node --env-file-if-exists=../.env src/cli/import-prices.ts ../donnees/belpex_day_ahead_BE.csv",
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest"
