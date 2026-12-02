@@ -1,4 +1,18 @@
+# docker compose up : tout démarre dans l'ordre, sans étape manuelle.
+#   db, faux-ems  →  migrate  →  import-prices (une fois)
+#                             →  sync (en continu)
+#                             →  api  →  web (http://localhost:8080)
 name: wise-brain
+
+# Réglages communs aux services du backend (même image, commandes différentes).
+x-backend: &backend
+  build: ./backend
+  image: wise-brain/backend:local
+  init: true # un mini « init » relaie proprement les signaux d'arrêt au processus Node
+  environment:
+    DATABASE_URL: postgres://wise:wise@db:5432/wise # local uniquement (voir .env.example)
+    EMS_BASE_URL: http://faux-ems:4010
+    EMS_TOKEN: wise-ems-demo
 
 services:
   db:
@@ -26,6 +40,51 @@ services:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4010/health"]
       interval: 2s
       retries: 30
+
+  # Crée ou met à jour le schéma, puis s'arrête.
+  migrate:
+    <<: *backend
+    command: ["node", "src/cli/migrate.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Importe le fichier de prix (rejouable sans doublon), puis s'arrête.
+  import-prices:
+    <<: *backend
+    command: ["node", "src/cli/import-prices.ts", "/data/belpex_day_ahead_BE.csv"]
+    volumes:
+      - ./donnees:/data:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # La synchro EMS → base, en continu (un passage toutes les 30 s).
+  sync:
+    <<: *backend
+    command: ["node", "src/cli/sync-consumption.ts"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      faux-ems: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    command: ["node", "src/server.ts"]
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-3000}:3000" # pratique pour montrer l'API avec curl
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 3s
+      retries: 20
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata:
