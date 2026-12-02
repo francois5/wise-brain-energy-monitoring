@@ -1,0 +1,13 @@
+# Dépendances et builds
+node_modules/
+dist/
+coverage/
+
+# Environnement local (le modèle versionné est .env.example)
+.env
+.env.*
+!.env.example
+
+# Journaux et fichiers système
+*.log
+.DS_Store
