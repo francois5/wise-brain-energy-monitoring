@@ -1,0 +1,95 @@
+# Intégration continue : à chaque push, sur une machine neuve, GitHub vérifie le projet.
+#   1. types et tests unitaires (backend et frontend), construction de la page ;
+#   2. intégration : PostgreSQL et le faux EMS démarrés ici, synchro pendant la vue provisoire
+#      puis après l'arrivée des données tardives, et tests de l'API et des chiffres.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    name: Types et tests unitaires
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+  integration:
+    name: Intégration (PostgreSQL + faux EMS)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: wise
+          POSTGRES_USER: wise
+          POSTGRES_PASSWORD: wise
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wise -d wise"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Démarrer le faux EMS (copie non modifiée)
+        run: node faux_ems/serveur.mjs > faux-ems.log 2>&1 &
+
+      - name: Installer, migrer, importer les prix
+        working-directory: backend
+        run: |
+          npm ci
+          npm run migrate
+          npm run import:prices
+
+      - name: Synchro pendant la vue provisoire (comme juste après docker compose up)
+        working-directory: backend
+        run: npm run sync -- --once
+
+      - name: Attendre les données tardives (le faux EMS les publie ~2 min après son démarrage)
+        run: |
+          for attempt in $(seq 1 30); do
+            last=$(curl -s -H 'Authorization: Bearer wise-ems-demo' http://localhost:4010/v1/meters | jq -r '.data[0].last_ts' || true)
+            echo "last_ts = $last"
+            if [ "$last" = "2026-10-25T22:45:00" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "les données tardives ne sont pas arrivées à temps"
+          exit 1
+
+      - name: Synchro après l'arrivée des données tardives
+        working-directory: backend
+        run: npm run sync -- --once
+
+      - name: Tests d'intégration de l'API et non-régression des chiffres
+        working-directory: backend
+        run: npm run test:integration

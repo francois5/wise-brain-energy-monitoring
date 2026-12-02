@@ -1,5 +1,7 @@
 # Wise Brain · Suivi de consommation
 
+[![CI](https://github.com/francois5/wise-brain-energy-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/francois5/wise-brain-energy-monitoring/actions/workflows/ci.yml)
+
 Page « Suivi de consommation » : pour une organisation et un de ses sites, l'énergie soutirée et injectée (kWh)
 et sa valeur en euros au prix Belpex day-ahead.
 
