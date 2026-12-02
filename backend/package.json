@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/server.ts",
     "dev": "node --env-file-if-exists=../.env --watch src/server.ts",
+    "migrate": "node --env-file-if-exists=../.env src/cli/migrate.ts",
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest"
